@@ -132,4 +132,17 @@ export class NodeStatusService {
             return nodeStatus;
         }
     }
+
+    findByMoniker(str: string) {
+        const pattern = str.toLowerCase();
+        const list: { id: string, moniker: string }[] = [];
+
+        for (const [ id, value ] of this.cache.entries()) {
+            const moniker = value.moniker;
+            if (moniker.toLowerCase().indexOf(pattern) !== -1) {
+                list.push({ id, moniker });
+            }
+        }
+        return list;
+    }
 }
