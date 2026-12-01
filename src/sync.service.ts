@@ -73,9 +73,14 @@ export class SyncService implements OnModuleInit {
                 height <= latestBlockHeight;
                 height++
             ) {
-                await this.dataSource.transaction(async (manager) => {
-                    await this.syncBlock(manager, height);
+                const success = await this.dataSource.transaction(async (manager) => {
+                    return await this.syncBlock(manager, height);
                 });
+                if (!success) {
+                    // we break on error to avoid ending up with an unknown block that
+                    // will never be reconciled
+                    break;
+                }
                 this.syncState.setHeights(height, latestBlockHeight);
             }
         } finally {
@@ -83,32 +88,34 @@ export class SyncService implements OnModuleInit {
         }
     }
 
-    async syncBlock(manager: EntityManager, height: number) {
+    async syncBlock(manager: EntityManager, height: number): Promise<boolean> {
         this.logger.log(`Fetching block ${height}`);
         const blockData = await this.cometbft.getBlockAtHeight(height);
-        if (blockData !== null) {
-            await this.stateCommitService.commitBlock(
-                manager,
-                height,
-                blockData,
-            );
-            const blockModifiedAccounts =
-                await this.cometbft.getBlockModifiedAccountsAtHeight(height);
-            const modifiedAccounts = blockModifiedAccounts.modifiedAccounts;
-            await this.syncModifiedAccounts(manager, modifiedAccounts);
-            const { microblocks, feesInAtomics } = await this.syncMicroblocks(manager, height);
-            await this.stateCommitService.commitBlockMicroblocksAndFees(
-                manager,
-                height,
-                microblocks,
-                feesInAtomics,
-            );
-            await this.syncVotingPowers(
-                manager,
-                height,
-                blockData.commit?.header.time.getTime() ?? 0,
-            );
+        if (blockData === null) {
+            return false;
         }
+        await this.stateCommitService.commitBlock(
+            manager,
+            height,
+            blockData,
+        );
+        const blockModifiedAccounts =
+            await this.cometbft.getBlockModifiedAccountsAtHeight(height);
+        const modifiedAccounts = blockModifiedAccounts.modifiedAccounts;
+        await this.syncModifiedAccounts(manager, modifiedAccounts);
+        const { microblocks, feesInAtomics } = await this.syncMicroblocks(manager, height);
+        await this.stateCommitService.commitBlockMicroblocksAndFees(
+            manager,
+            height,
+            microblocks,
+            feesInAtomics,
+        );
+        await this.syncVotingPowers(
+            manager,
+            height,
+            blockData.commit?.header.time.getTime() ?? 0,
+        );
+        return true;
     }
 
     async syncModifiedAccounts(

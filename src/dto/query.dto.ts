@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsEnum, IsOptional, IsBoolean, IsString, IsNumber } from "class-validator";
+import { IsEnum, IsOptional, IsBoolean, IsString, IsNumber, IsInt, Min, Max } from "class-validator";
 import { Type, Transform } from "class-transformer";
 import {
     SortOrder,
@@ -35,6 +35,8 @@ import {
 } from "./query-interface.dto";
 
 const SORT_DESCRIPTION = "Field on which the sort is applied";
+export const MAX_LIMIT = 200;
+export const MAX_OFFSET = 50000;
 
 class ListDto implements BaseQuery {
     @ApiPropertyOptional({
@@ -53,7 +55,9 @@ class ListDto implements BaseQuery {
     })
     @IsOptional()
     @Type(() => Number)
-    @IsNumber()
+    @IsInt()
+    @Min(0)
+    @Max(MAX_OFFSET)
     offset?: number;
 
     @ApiPropertyOptional({
@@ -62,7 +66,9 @@ class ListDto implements BaseQuery {
     })
     @IsOptional()
     @Type(() => Number)
-    @IsNumber()
+    @IsInt()
+    @Min(1)
+    @Max(MAX_LIMIT)
     limit?: number;
 }
 
@@ -694,14 +700,18 @@ export class GetNodeRewardQueryDto implements NodeRewardQuery {
         description: "Start timestamp in milliseconds",
     })
     @Type(() => Number)
-    @IsNumber()
+    @IsInt()
+    @Min(0)
+    @Max(2524521600) // 2049/12/31
     start_time: number;
 
     @ApiProperty({
         description: "End timestamp in milliseconds",
     })
     @Type(() => Number)
-    @IsNumber()
+    @IsInt()
+    @Min(0)
+    @Max(2524521600) // 2049/12/31
     end_time: number;
 }
 

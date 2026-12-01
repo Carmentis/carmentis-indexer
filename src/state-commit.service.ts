@@ -577,6 +577,10 @@ export class StateCommitService {
             switch (section.type) {
                 case SectionType.ORG_CREATION: {
                     record.accountId = Utils.binaryToHexa(section.accountId);
+                    record.name = "";
+                    record.city = "";
+                    record.countryCode = "";
+                    record.website = "";
                     break;
                 }
                 case SectionType.ORG_DESCRIPTION: {
@@ -605,6 +609,10 @@ export class StateCommitService {
                     record.organizationId = Utils.binaryToHexa(
                         section.organizationId,
                     );
+                    record.name = "";
+                    record.logoUrl = "";
+                    record.homepageUrl = "";
+                    record.description = "";
                     break;
                 }
                 case SectionType.APP_DESCRIPTION: {

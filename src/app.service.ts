@@ -75,6 +75,8 @@ import {
     GetNodeStatusQueryDto,
     GetNodeRewardQueryDto,
     GetExchangeRateQueryDto,
+    MAX_LIMIT,
+    MAX_OFFSET,
 } from "./dto/query.dto";
 import {
     BaseEntity,
@@ -101,9 +103,6 @@ import {
     BlockchainUtils
 } from "@cmts-dev/carmentis-sdk-core";
 import { ExchangeRateEntity } from "./entities/exchange-rate.entity";
-
-const MAX_LIMIT = 200;
-const MAX_OFFSET = 50000;
 
 interface FindOptions<T> {
     where?: FindOptionsWhere<T> | FindOptionsWhere<T>[];
