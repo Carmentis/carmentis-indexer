@@ -12,6 +12,7 @@ import { SearchService } from "./search.service";
 import { NodeStatusService } from "./node-status.service";
 import { NodeRewardService } from "./node-reward.service";
 import { VirtualBlockchainService } from "./virtual-blockchain.service";
+import { AccountBackupService } from "./account-backup.service";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { VirtualBlockchainEntity } from "./entities/virtual-blockchain.entity";
 import {
@@ -82,6 +83,7 @@ const entities = [
         NodeStatusService,
         NodeRewardService,
         VirtualBlockchainService,
+        AccountBackupService,
     ],
 })
 export class AppModule {}

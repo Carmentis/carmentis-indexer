@@ -5,6 +5,7 @@ import { StateCommitService } from "./state-commit.service";
 import { NodeStatusService } from "./node-status.service";
 import { QueryService } from "./query.service";
 import { MicroblockStorageService } from "./microblock-storage.service";
+import { AccountBackupService } from "./account-backup.service";
 import { ChainEntity } from "./entities/chain.entity";
 import { BlockEntity } from "./entities/block.entity";
 import { MicroblockFileEntity } from "./entities/microblock-file.entity";
@@ -26,6 +27,7 @@ export class SyncService implements OnModuleInit {
         private readonly cometbft: CometbftApiService,
         private readonly stateCommitService: StateCommitService,
         private readonly microblockStorageService: MicroblockStorageService,
+        private readonly accountBackupService: AccountBackupService,
         private readonly syncState: SyncStateService,
         private readonly queryService: QueryService,
         private readonly nodeStatusService: NodeStatusService,
@@ -68,6 +70,8 @@ export class SyncService implements OnModuleInit {
                 `Known height = ${knownHeight}, latest block height = ${latestBlockHeight}`,
             );
 
+            let synchronized = true;
+
             for (
                 let height = knownHeight + 1;
                 height <= latestBlockHeight;
@@ -79,11 +83,16 @@ export class SyncService implements OnModuleInit {
                 if (!success) {
                     // we break on error to avoid ending up with an unknown block that
                     // will never be reconciled
+                    synchronized = false;
                     break;
                 }
                 this.syncState.setHeights(height, latestBlockHeight);
             }
-        } finally {
+            if (synchronized) {
+                await this.accountBackupService.writeBackup(latestBlockHeight);
+            }
+        }
+        finally {
             this.scheduleNextSynchronization();
         }
     }
@@ -99,8 +108,7 @@ export class SyncService implements OnModuleInit {
             height,
             blockData,
         );
-        const blockModifiedAccounts =
-            await this.cometbft.getBlockModifiedAccountsAtHeight(height);
+        const blockModifiedAccounts = await this.cometbft.getBlockModifiedAccountsAtHeight(height);
         const modifiedAccounts = blockModifiedAccounts.modifiedAccounts;
         await this.syncModifiedAccounts(manager, modifiedAccounts);
         const { microblocks, feesInAtomics } = await this.syncMicroblocks(manager, height);
