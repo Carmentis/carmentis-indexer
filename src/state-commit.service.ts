@@ -419,11 +419,12 @@ export class StateCommitService {
         await this.updateMicroblockStats(manager, microblock);
 
         if (height == 1) {
-            const expirationDay =
+            const expirationDay = (
                 (header.previousHash[1] << 24) |
                 (header.previousHash[2] << 16) |
                 (header.previousHash[3] << 8) |
-                header.previousHash[4];
+                header.previousHash[4]
+            ) >>> 0;
 
             await manager.save(VirtualBlockchainEntity, {
                 virtualBlockchainId,
