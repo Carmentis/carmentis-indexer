@@ -1,10 +1,10 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { AccountEntity } from "./entities/account.entity";
-import { EscrowLockEntity } from "./entities/account.entity";
-import { VestingLockEntity } from "./entities/account.entity";
-import { StakingLockEntity } from "./entities/account.entity";
+import { AccountEntity } from "../entities/account.entity";
+import { EscrowLockEntity } from "../entities/account.entity";
+import { VestingLockEntity } from "../entities/account.entity";
+import { StakingLockEntity } from "../entities/account.entity";
 
 @Injectable()
 export class AccountBackupService {

@@ -6,14 +6,15 @@ import { NodeStatusService } from "./node-status.service";
 import { QueryService } from "./query.service";
 import { MicroblockStorageService } from "./microblock-storage.service";
 import { AccountBackupService } from "./account-backup.service";
-import { ChainEntity } from "./entities/chain.entity";
-import { BlockEntity } from "./entities/block.entity";
-import { MicroblockFileEntity } from "./entities/microblock-file.entity";
-import { ValidatorNodeEntity } from "./entities/validator-node.entity";
-import { VotingPowerEntity } from "./entities/voting-power.entity";
+import { ChainEntity } from "../entities/chain.entity";
+import { BlockEntity } from "../entities/block.entity";
+import { MicroblockFileEntity } from "../entities/microblock-file.entity";
+import { ValidatorNodeEntity } from "../entities/validator-node.entity";
+import { VotingPowerEntity } from "../entities/voting-power.entity";
 import { SyncStateService } from "./sync-state.service";
-import { AccountEntity } from "./entities/account.entity";
+import { AccountEntity } from "../entities/account.entity";
 import { DataSource, EntityManager } from "typeorm";
+import { CometClient } from "../comet-rpc/CometClient";
 
 const HEALTHY_SYNC_DELAY = 1 * 1000;
 const DEGRADED_SYNC_DELAY = 10 * 1000;
@@ -118,10 +119,11 @@ export class SyncService implements OnModuleInit {
             microblocks,
             feesInAtomics,
         );
+        const { milliseconds } = CometClient.parseTimestamp(blockData.commit?.header.time);
         await this.syncVotingPowers(
             manager,
             height,
-            blockData.commit?.header.time.getTime() ?? 0,
+            milliseconds,
         );
         return true;
     }
@@ -290,8 +292,8 @@ export class SyncService implements OnModuleInit {
 
         // update the DB according to the list of validators returned by Comet
         for (const validator of validators) {
-            const address = Utils.binaryToHexa(validator.address);
-            const votingPower = Number(validator.votingPower);
+            const address = validator.address;
+            const votingPower = Number(validator.voting_power);
             const node = await manager.findOne(ValidatorNodeEntity, {
                 where: { address },
             });
@@ -364,19 +366,18 @@ export class SyncService implements OnModuleInit {
         if (actualStatus === null) {
             throw new Error(`Cannot get the chain status`);
         }
-        const rawEarliestBlockHash = actualStatus.syncInfo.earliestBlockHash;
-        if (rawEarliestBlockHash === undefined) {
+        const earliestBlockHash = actualStatus?.sync_info?.earliest_block_hash;
+        if (earliestBlockHash === undefined) {
             throw new Error(`Cannot get the earliest block hash`);
         }
-        const earliestBlockHash = Utils.binaryToHexa(rawEarliestBlockHash);
-        const latestBlockHeight = actualStatus.syncInfo.latestBlockHeight;
+        const latestBlockHeight = Number(actualStatus?.sync_info?.latest_block_height ?? 0);
 
         if (knownStatus === null) {
             await ChainEntity.save({
                 id: 1,
                 earliestBlockHash,
-                network: actualStatus.nodeInfo.network,
-                version: actualStatus.nodeInfo.version,
+                network: actualStatus?.node_info?.network ?? "",
+                version: actualStatus?.node_info?.version ?? "",
             });
         } else {
             if (earliestBlockHash !== knownStatus.earliestBlockHash) {

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { ValidatorNodeEntity } from "./entities/validator-node.entity";
-import { NodeStatusEnum } from "./dto/response-interface.dto";
+import { ValidatorNodeEntity } from "../entities/validator-node.entity";
+import { NodeStatusEnum } from "../dto/response-interface.dto";
 
 const MIN_REFRESH_DELAY = 1 * 1000;
 const MAX_FETCH_DELAY = 3 * 1000;

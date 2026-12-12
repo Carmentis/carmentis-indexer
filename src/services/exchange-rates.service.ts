@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import { ExchangeRateEntity } from "./entities/exchange-rate.entity";
+import { ExchangeRateEntity } from "../entities/exchange-rate.entity";
 
 const DEFAULT_REFRESH_DELAY = 5 * 60 * 1000;
 const TARGET_CURRENCIES = [ "USD" ];

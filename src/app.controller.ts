@@ -49,9 +49,9 @@ import {
     NodeRewardResponseDto,
     ExchangeRateResponseDto,
 } from "./dto/response.dto";
-import { AppService } from "./app.service";
+import { AppService } from "./services/app.service";
 import { ApiOkResponse } from "@nestjs/swagger";
-import { SyncStateService } from "./sync-state.service";
+import { SyncStateService } from "./services/sync-state.service";
 
 @Controller("/api/v1")
 export class AppController {

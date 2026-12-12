@@ -1,13 +1,13 @@
 import { Injectable } from "@nestjs/common";
-import { Search } from "./dto/response-interface.dto";
-import { AccountEntity } from "./entities/account.entity";
-import { ApplicationEntity } from "./entities/application.entity";
-import { BlockEntity } from "./entities/block.entity";
-import { MicroblockEntity } from "./entities/microblock.entity";
-import { OrganizationEntity } from "./entities/organization.entity";
-import { ValidatorNodeEntity } from "./entities/validator-node.entity";
-import { VirtualBlockchainEntity } from "./entities/virtual-blockchain.entity";
-import { SearchObjectType } from "./dto/query-interface.dto";
+import { Search } from "../dto/response-interface.dto";
+import { AccountEntity } from "../entities/account.entity";
+import { ApplicationEntity } from "../entities/application.entity";
+import { BlockEntity } from "../entities/block.entity";
+import { MicroblockEntity } from "../entities/microblock.entity";
+import { OrganizationEntity } from "../entities/organization.entity";
+import { ValidatorNodeEntity } from "../entities/validator-node.entity";
+import { VirtualBlockchainEntity } from "../entities/virtual-blockchain.entity";
+import { SearchObjectType } from "../dto/query-interface.dto";
 import { NodeStatusService } from "./node-status.service";
 
 @Injectable()

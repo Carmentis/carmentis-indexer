@@ -19,27 +19,28 @@ import {
     CryptoEncoderFactory,
     BK_PLUS,
 } from "@cmts-dev/carmentis-sdk-core";
-import { BlockEntity, BlockSignatureEntity } from "./entities/block.entity";
-import { ValidatorNodeEntity } from "./entities/validator-node.entity";
-import { OrganizationEntity } from "./entities/organization.entity";
-import { ApplicationEntity } from "./entities/application.entity";
-import { VirtualBlockchainEntity } from "./entities/virtual-blockchain.entity";
+import { BlockEntity, BlockSignatureEntity } from "../entities/block.entity";
+import { ValidatorNodeEntity } from "../entities/validator-node.entity";
+import { OrganizationEntity } from "../entities/organization.entity";
+import { ApplicationEntity } from "../entities/application.entity";
+import { VirtualBlockchainEntity } from "../entities/virtual-blockchain.entity";
 import {
     AccountEntity,
     AccountHistoryEntity,
     EscrowLockEntity,
     VestingLockEntity,
     StakingLockEntity,
-} from "./entities/account.entity";
-import { MicroblockEntity } from "./entities/microblock.entity";
-import { MicroblockStatsEntity } from "./entities/microblock-stats.entity";
-import { ValidatorStatsEntity } from "./entities/validator-stats.entity";
-import { CustomSectionEntity } from "./entities/custom-section.entity";
+} from "../entities/account.entity";
+import { MicroblockEntity } from "../entities/microblock.entity";
+import { MicroblockStatsEntity } from "../entities/microblock-stats.entity";
+import { ValidatorStatsEntity } from "../entities/validator-stats.entity";
+import { CustomSectionEntity } from "../entities/custom-section.entity";
 import { BlockData } from "./cometbft-api.service";
 import { MicroblockStorageService } from "./microblock-storage.service";
 import { NodeStatusService } from "./node-status.service";
 import { CometbftApiService } from "./cometbft-api.service";
 import { DeepPartial, EntityManager } from 'typeorm';
+import { CometClient } from "../comet-rpc/CometClient";
 
 @Injectable()
 export class StateCommitService {
@@ -74,6 +75,7 @@ export class StateCommitService {
             }
             const nullHash = Utils.binaryToHexa(Utils.getNullHash());
             const genesis = await this.cometbft.getGenesis();
+            const milliseconds = genesis?.genesis_time ? new Date(genesis?.genesis_time).getTime() : 0;
 
             await manager.save(BlockEntity, {
                 height: 1,
@@ -81,7 +83,7 @@ export class StateCommitService {
                 blockVersion: 0,
                 appVersion: 0,
                 chainId: "",
-                milliseconds: genesis?.genesisTime?.getTime() ?? 0,
+                milliseconds,
                 nanoseconds: 0,
                 partsTotal: 0,
                 partsHash: nullHash,
@@ -102,56 +104,52 @@ export class StateCommitService {
             });
         } else {
             const { header, commit } = commitData;
+            const { milliseconds, nanoseconds } = CometClient.parseTimestamp(header.time);
 
             await manager.save(BlockEntity, {
                 height,
-                hash: Utils.binaryToHexa(commit.blockId.hash),
-                blockVersion: header.version.block,
-                appVersion: header.version.app,
-                chainId: header.chainId,
-                milliseconds: header.time.getTime(),
-                nanoseconds: header.time.nanoseconds || 0,
-                partsTotal: commit.blockId.parts.total,
-                partsHash: Utils.binaryToHexa(commit.blockId.parts.hash),
-                lastCommitHash: Utils.binaryToHexa(header.lastCommitHash),
-                dataHash: Utils.binaryToHexa(header.dataHash),
-                validatorsHash: Utils.binaryToHexa(header.validatorsHash),
-                nextValidatorsHash: Utils.binaryToHexa(
-                    header.nextValidatorsHash,
-                ),
-                consensusHash: Utils.binaryToHexa(header.consensusHash),
+                hash: commit.block_id.hash,
+                blockVersion: parseInt(header.version.block, 10),
+                appVersion: parseInt(header.version.app, 10),
+                chainId: header.chain_id,
+                milliseconds,
+                nanoseconds,
+                partsTotal: commit.block_id.parts.total,
+                partsHash: commit.block_id.parts.hash,
+                lastCommitHash: header.last_commit_hash,
+                dataHash: header.data_hash,
+                validatorsHash: header.validators_hash,
+                nextValidatorsHash: header.next_validators_hash,
+                consensusHash: header.consensus_hash,
                 appVbRadixHash: Utils.binaryToHexa(block.appVbRadixHash),
                 appTokenRadixHash: Utils.binaryToHexa(block.appTokenRadixHash),
                 appStorageHash: Utils.binaryToHexa(block.appStorageHash),
-                appHash: Utils.binaryToHexa(header.appHash),
-                lastResultsHash: Utils.binaryToHexa(header.lastResultsHash),
-                evidenceHash: Utils.binaryToHexa(header.evidenceHash),
-                proposerAddress: Utils.binaryToHexa(header.proposerAddress),
+                appHash: header.app_hash,
+                lastResultsHash: header.last_results_hash,
+                evidenceHash: header.evidence_hash,
+                proposerAddress: header.proposer_address,
                 microblocks: 0,
                 feesInAtomics: 0,
             });
 
-            const date = new Date(header.time.getTime());
-            await this.updateValidatorStats(manager, date, 'proposedBlocks', header.proposerAddress);
+            const date = new Date(milliseconds);
+            await this.updateValidatorStats(manager, date, 'proposedBlocks', header.proposer_address);
 
             let index = 0;
             for (const sig of commit.signatures) {
+                const { milliseconds, nanoseconds } = CometClient.parseTimestamp(sig.timestamp);
                 await manager.save(BlockSignatureEntity, {
                     height,
                     index,
-                    blockIdFlag: sig.blockIdFlag,
-                    validatorAddress: Utils.binaryToHexa(
-                        sig?.validatorAddress ?? Utils.getNullHash(),
-                    ),
-                    milliseconds: sig?.timestamp?.getTime() ?? 0,
-                    nanoseconds: sig?.timestamp?.nanoseconds ?? 0,
-                    signature: Utils.binaryToHexa(
-                        sig?.signature ?? Utils.getNullHash(),
-                    ),
+                    blockIdFlag: sig.block_id_flag,
+                    validatorAddress: sig.validator_address ?? "0".repeat(40),
+                    milliseconds,
+                    nanoseconds,
+                    signature: CometClient.signatureToHexa(sig.signature),
                 });
                 // BLOCK_ID_FLAG_COMMIT
-                if (sig.blockIdFlag === 2) {
-                    await this.updateValidatorStats(manager, date, 'signedBlocks', sig?.validatorAddress);
+                if (sig.block_id_flag === 2) {
+                    await this.updateValidatorStats(manager, date, 'signedBlocks', sig.validator_address);
                 }
                 index++;
             }
@@ -173,11 +171,11 @@ export class StateCommitService {
         });
     }
 
-    async updateValidatorStats(manager: EntityManager, date: Date, stat: string, nodeAddress: Uint8Array | undefined) {
+    async updateValidatorStats(manager: EntityManager, date: Date, stat: string, nodeAddress: string | undefined) {
         if (nodeAddress === undefined) {
             return;
         }
-        const record = await manager.find(ValidatorNodeEntity, { where: { address: Utils.binaryToHexa(nodeAddress) }});
+        const record = await manager.find(ValidatorNodeEntity, { where: { address: nodeAddress }});
         if (record.length !== 1) {
             return;
         }

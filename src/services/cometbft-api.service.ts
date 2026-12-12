@@ -1,15 +1,15 @@
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
-import { Comet38Client } from "@cosmjs/tendermint-rpc";
-import type {
-    CommitResponse,
-    StatusResponse,
-    ValidatorsResponse,
-    GenesisResponse,
-    Validator,
-} from "./cometbft/cometbft-types";
+import {
+    CometClient,
+    type CommitResponse,
+    type StatusResponse,
+    type GenesisResponse,
+    type ValidatorsResponse,
+    type ValidatorInfo,
+} from "../comet-rpc/CometClient";
+import { CometRpcError } from "../comet-rpc/CometRpcError";
 import * as v from "valibot";
 import {
-    AbciQueryEncoder,
     AbciRequest,
     AbciRequestType,
     AbciResponseType,
@@ -30,12 +30,6 @@ import {
     MicroblockProofAbciResponseSchema,
 } from "@cmts-dev/carmentis-sdk-core";
 
-type RpcErrorData = {
-    code?: number;
-    message?: string;
-    data?: string;
-};
-
 export interface BlockData {
     commit: CommitResponse | null;
     appVbRadixHash: Uint8Array;
@@ -45,22 +39,24 @@ export interface BlockData {
     microblockCount: number;
 }
 
-const MAX_NODES = 4;
+const NODE_POOL_SIZE = 4;
 
 @Injectable()
 export class CometbftApiService implements OnModuleInit {
+    private readonly client: CometClient;
     private readonly nodeUrls: string[] = [];
     private nodeIndex: number;
     private readonly logger = new Logger();
 
     constructor() {
-        for (let n = 0; n < MAX_NODES; n++) {
+        for (let n = 0; n < NODE_POOL_SIZE; n++) {
             this.nodeUrls[n] = process.env[`NODE${n + 1}_URL`] ?? "";
         }
         this.nodeIndex = this.nodeUrls.findIndex((url) => url !== "");
         if (this.nodeIndex === -1) {
             throw new Error(`At least one NODEx_URL should be specified`);
         }
+        this.client = new CometClient;
     }
 
     getCurrentNodeUrl() {
@@ -70,7 +66,7 @@ export class CometbftApiService implements OnModuleInit {
     changeNode() {
         const currentNodeIndex = this.nodeIndex;
         do {
-            this.nodeIndex = (this.nodeIndex + 1) % MAX_NODES;
+            this.nodeIndex = (this.nodeIndex + 1) % NODE_POOL_SIZE;
         } while(this.getCurrentNodeUrl() === "");
         if (this.nodeIndex !== currentNodeIndex) {
             this.logger.log(`switching to node '${this.getCurrentNodeUrl()}'`);
@@ -80,7 +76,8 @@ export class CometbftApiService implements OnModuleInit {
     async onModuleInit() {}
 
     private async getClient(url: string = this.getCurrentNodeUrl()) {
-        return await Comet38Client.connect(url);
+        this.client.setNodeUrl(url);
+        return this.client;
     }
 
     async getBlockAtHeight(height: number): Promise<BlockData | null> {
@@ -91,7 +88,7 @@ export class CometbftApiService implements OnModuleInit {
         try {
             commitData = await client.commit(height);
         } catch (error) {
-            if (CometbftApiService.isInvalidHeightError(error)) {
+            if (error instanceof CometRpcError && error.isInvalidHeightError()) {
                 this.logger.warn(
                     `commit data not available for block at height ${height}`,
                 );
@@ -104,15 +101,7 @@ export class CometbftApiService implements OnModuleInit {
             requestType: AbciRequestType.GET_BLOCK_INFORMATION,
             height,
         };
-        const serializedRequest = AbciQueryEncoder.encodeAbciRequest(request);
-        const abciQuery = {
-            path: "/carmentis",
-            data: serializedRequest,
-        };
-        const response = await client.abciQuery(abciQuery);
-        const abciResponse = AbciQueryEncoder.decodeAbciResponse(
-            response.value,
-        );
+        const abciResponse = await client.abciQuery(request);
         if (abciResponse.responseType !== AbciResponseType.BLOCK_INFORMATION) {
             this.logger.warn(`failed to fetch block information`);
             return null;
@@ -139,7 +128,7 @@ export class CometbftApiService implements OnModuleInit {
             height,
             partIndex,
         };
-        const abciResponse = await this.abciQuery(request);
+        const abciResponse = await this.client.abciQuery(request);
         if (this.unexpectedAbciResponse(abciResponse, AbciResponseType.RAW_BLOCK_CONTENT)) {
             throw new Error(`failed to fetch content of block ${height}`);
         }
@@ -154,7 +143,7 @@ export class CometbftApiService implements OnModuleInit {
             requestType: AbciRequestType.GET_BLOCK_MODIFIED_ACCOUNTS,
             height,
         };
-        const abciResponse = await this.abciQuery(request);
+        const abciResponse = await this.client.abciQuery(request);
         if (this.unexpectedAbciResponse(abciResponse, AbciResponseType.BLOCK_MODIFIED_ACCOUNTS)) {
             throw new Error(`failed to fetch modified accounts at height ${height}`);
         }
@@ -169,7 +158,7 @@ export class CometbftApiService implements OnModuleInit {
             requestType: AbciRequestType.GET_ACCOUNT_UPDATES,
             list: requestedAccountUpdates,
         };
-        const abciResponse = await this.abciQuery(request);
+        const abciResponse = await this.client.abciQuery(request);
         if (this.unexpectedAbciResponse(abciResponse, AbciResponseType.ACCOUNT_UPDATES)) {
             throw new Error(`failed to fetch account updates (${requestedAccountUpdates.length} account(s) requested)`);
         }
@@ -197,15 +186,13 @@ export class CometbftApiService implements OnModuleInit {
         }
     }
 
-    async getValidators(height: number): Promise<readonly Validator[]> {
+    async getValidators(height: number): Promise<readonly ValidatorInfo[]> {
         const client = await this.getClient();
         try {
-            const validators: ValidatorsResponse = await client.validators({
-                height,
-            });
+            const validators: ValidatorsResponse = await client.validators(height);
             return validators.validators;
         } catch (error) {
-            if (CometbftApiService.isInvalidHeightError(error)) {
+            if (error instanceof CometRpcError && error.isInvalidHeightError()) {
                 this.logger.warn(
                     `validators not available for block at height ${height}`,
                 );
@@ -223,7 +210,7 @@ export class CometbftApiService implements OnModuleInit {
             requestType: AbciRequestType.GET_MICROBLOCK_PROOF,
             hash: Utils.binaryFromHexa(hash),
         };
-        const abciResponse = await this.abciQuery(request, nodeUrl);
+        const abciResponse = await this.client.abciQuery(request, nodeUrl);
         if (abciResponse.responseType !== AbciResponseType.MICROBLOCK_PROOF) {
             throw new Error(`failed to fetch proof`);
         }
@@ -239,26 +226,12 @@ export class CometbftApiService implements OnModuleInit {
             requestType: AbciRequestType.GET_ACCOUNT_PROOF,
             accountId: Utils.binaryFromHexa(accountId),
         };
-        const abciResponse = await this.abciQuery(request, nodeUrl);
+        const abciResponse = await this.client.abciQuery(request, nodeUrl);
         if (abciResponse.responseType !== AbciResponseType.ACCOUNT_PROOF) {
             throw new Error(`failed to fetch proof`);
         }
         v.parse(AccountProofAbciResponseSchema, abciResponse);
         return abciResponse as AccountProofAbciResponse;
-    }
-
-    private async abciQuery(request: AbciRequest, nodeUrl?: string) {
-        const client = await this.getClient(nodeUrl);
-        const serializedRequest = AbciQueryEncoder.encodeAbciRequest(request);
-        const abciQuery = {
-            path: "/carmentis",
-            data: serializedRequest,
-        };
-        const response = await client.abciQuery(abciQuery);
-        const abciResponse = AbciQueryEncoder.decodeAbciResponse(
-            response.value,
-        );
-        return abciResponse;
     }
 
     private unexpectedAbciResponse(abciResponse: AbciResponse, expectedType: number) {
@@ -267,35 +240,5 @@ export class CometbftApiService implements OnModuleInit {
             return true;
         }
         return false;
-    }
-
-    private static isRpcError(error: unknown): error is { message: string } {
-        return (
-            typeof error === "object" &&
-            error !== null &&
-            "message" in error &&
-            typeof (error as any).message === "string"
-        );
-    }
-
-    private static parseRpcErrorMessage(error: unknown): RpcErrorData | null {
-        if (!CometbftApiService.isRpcError(error)) {
-            return null;
-        }
-        try {
-            return JSON.parse(error.message);
-        } catch {
-            return null;
-        }
-    }
-
-    private static isInvalidHeightError(error: any) {
-        const parsed = CometbftApiService.parseRpcErrorMessage(error);
-        return (
-            parsed &&
-            parsed.code === -32603 &&
-            typeof parsed.data === "string" &&
-            parsed.data.includes("lowest height")
-        );
     }
 }

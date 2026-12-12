@@ -1,12 +1,12 @@
 import { Injectable, Logger } from "@nestjs/common"
-import { VotingPowerEntity } from "./entities/voting-power.entity"
-import { ValidatorStatsEntity } from "./entities/validator-stats.entity"
-import { AccountHistoryEntity } from "./entities/account.entity"
-import { NodePeriodReward, NodeReward } from "./dto/response-interface.dto"
+import { VotingPowerEntity } from "../entities/voting-power.entity"
+import { ValidatorStatsEntity } from "../entities/validator-stats.entity"
+import { AccountHistoryEntity } from "../entities/account.entity"
+import { NodePeriodReward, NodeReward } from "../dto/response-interface.dto"
 import { BK_SENT_PAYMENT, CMTSToken } from "@cmts-dev/carmentis-sdk-core";
-import { ValidatorNodeEntity } from "./entities/validator-node.entity"
-import { OrganizationEntity } from "./entities/organization.entity"
-import { GetNodeRewardQueryDto } from "./dto/query.dto"
+import { ValidatorNodeEntity } from "../entities/validator-node.entity"
+import { OrganizationEntity } from "../entities/organization.entity"
+import { GetNodeRewardQueryDto } from "../dto/query.dto"
 
 const REWARD_RATE_PER_YEAR = 0.10;
 const MS_IN_HOUR = 60 * 60 * 1000;

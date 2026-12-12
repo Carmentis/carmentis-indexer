@@ -3,23 +3,23 @@ import {
     BadRequestException,
     InternalServerErrorException,
 } from "@nestjs/common";
-import { ChainEntity } from "./entities/chain.entity";
-import { BlockEntity, BlockSignatureEntity } from "./entities/block.entity";
-import { MicroblockEntity } from "./entities/microblock.entity";
-import { MicroblockStatsEntity } from "./entities/microblock-stats.entity";
+import { ChainEntity } from "../entities/chain.entity";
+import { BlockEntity, BlockSignatureEntity } from "../entities/block.entity";
+import { MicroblockEntity } from "../entities/microblock.entity";
+import { MicroblockStatsEntity } from "../entities/microblock-stats.entity";
 import {
     AccountEntity,
     AccountHistoryEntity,
     EscrowLockEntity,
     VestingLockEntity,
     StakingLockEntity,
-} from "./entities/account.entity";
-import { OrganizationEntity } from "./entities/organization.entity";
-import { ApplicationEntity } from "./entities/application.entity";
-import { ValidatorNodeEntity } from "./entities/validator-node.entity";
-import { ValidatorStatsEntity } from "./entities/validator-stats.entity";
-import { VirtualBlockchainEntity } from "./entities/virtual-blockchain.entity";
-import { VotingPowerEntity } from "./entities/voting-power.entity";
+} from "../entities/account.entity";
+import { OrganizationEntity } from "../entities/organization.entity";
+import { ApplicationEntity } from "../entities/application.entity";
+import { ValidatorNodeEntity } from "../entities/validator-node.entity";
+import { ValidatorStatsEntity } from "../entities/validator-stats.entity";
+import { VirtualBlockchainEntity } from "../entities/virtual-blockchain.entity";
+import { VotingPowerEntity } from "../entities/voting-power.entity";
 import {
     Root,
     ChainResponse,
@@ -52,8 +52,8 @@ import {
     VotingPowerListResponse,
     NodeRewardResponse,
     ExchangeRateResponse,
-} from "./dto/response-interface.dto";
-import { SearchObjectType, AccountHistorySort } from "./dto/query-interface.dto";
+} from "../dto/response-interface.dto";
+import { SearchObjectType, AccountHistorySort } from "../dto/query-interface.dto";
 import {
     GetChainQueryDto,
     GetGasPriceQueryDto,
@@ -77,7 +77,7 @@ import {
     GetExchangeRateQueryDto,
     MAX_LIMIT,
     MAX_OFFSET,
-} from "./dto/query.dto";
+} from "../dto/query.dto";
 import {
     BaseEntity,
     FindOptionsWhere,
@@ -102,7 +102,7 @@ import {
     Utils,
     BlockchainUtils
 } from "@cmts-dev/carmentis-sdk-core";
-import { ExchangeRateEntity } from "./entities/exchange-rate.entity";
+import { ExchangeRateEntity } from "../entities/exchange-rate.entity";
 
 interface FindOptions<T> {
     where?: FindOptionsWhere<T> | FindOptionsWhere<T>[];

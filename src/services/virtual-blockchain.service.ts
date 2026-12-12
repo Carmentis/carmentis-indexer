@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import { CustomSectionEntity } from "./entities/custom-section.entity";
-import { MicroblockEntity } from "./entities/microblock.entity";
+import { CustomSectionEntity } from "../entities/custom-section.entity";
+import { MicroblockEntity } from "../entities/microblock.entity";
 import { MicroblockStorageService } from "./microblock-storage.service";
 import { Microblock, SectionType, VirtualBlockchainType, JsonData } from "@cmts-dev/carmentis-sdk-core";
-import { OrganizationCertificate } from "./dto/response-interface.dto"
+import { OrganizationCertificate } from "../dto/response-interface.dto"
 
 const CERTIFICATE_TAG = "__cert__";
 const CERTIFICATE_JWT_TAG = "__jwt__";
