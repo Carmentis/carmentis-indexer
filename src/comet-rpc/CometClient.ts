@@ -59,11 +59,11 @@ export class CometClient {
     /**
      * Converts an ISO 8601 date string to a { milliseconds, nanoseconds } object
      */
-    static parseTimestamp(value: string | undefined): {
+    static parseTimestamp(value: string | null | undefined): {
         milliseconds: number;
         nanoseconds: number;
     } {
-        if (value === undefined) {
+        if (value === undefined || value === null) {
             return { milliseconds: 0, nanoseconds: 0 };
         }
 
@@ -91,8 +91,9 @@ export class CometClient {
     /**
      * Converts a base64-encoded signature to a hexa string
      */
-    static signatureToHexa(sig: string | undefined) {
-        const bytes: Uint8Array = sig !== undefined
+    static signatureToHexa(sig: string | null | undefined) {
+        // CometBFT sends `"signature": null` for absent validators (BLOCK_ID_FLAG_ABSENT)
+        const bytes: Uint8Array = sig !== undefined && sig !== null
             ? Base64.decodeBinary(sig, Base64.BASE64)
             : Utils.getNullHash();
         return Utils.binaryToHexa(bytes);
