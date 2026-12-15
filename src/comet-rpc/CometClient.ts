@@ -56,6 +56,9 @@ export class CometClient {
         return res.result;
     }
 
+    /**
+     * Converts an ISO 8601 date string to a { milliseconds, nanoseconds } object
+     */
     static parseTimestamp(value: string | undefined): {
         milliseconds: number;
         nanoseconds: number;
@@ -64,18 +67,30 @@ export class CometClient {
             return { milliseconds: 0, nanoseconds: 0 };
         }
 
-        const match = /^(.+?)\.(\d{1,9})(Z|[+-]\d{2}:\d{2})$/.exec(value);
+        // NB: with Node >= 26, this could be done with the Temporal API:
+        // const instant = Temporal.Instant.from(value);
+        // const milliseconds = instant.epochMilliseconds;
+        // const nanoseconds = Number(instant.epochNanoseconds % 1_000_000n);
+        const match = /^(.+?)(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
         if (!match) {
             throw new Error(`Invalid timestamp: ${value}`);
         }
 
-        const [, date, fraction, timezone] = match;
-        const milliseconds = Date.parse(`${date}${timezone}`) + Number(fraction.padEnd(9, '0').slice(0, 3));
-        const nanoseconds = Number(fraction.padEnd(9, '0').slice(3, 9));
+        const [, date, fraction = '', timezone] = match;
+        const paddedFraction = fraction.padEnd(9, '0');
+        const milliseconds = Date.parse(`${date}${timezone}`) + Number(paddedFraction.slice(0, 3));
+        const nanoseconds = Number(paddedFraction.slice(3, 9));
+
+        if (!Number.isFinite(milliseconds)) {
+            throw new Error(`Invalid timestamp: ${value}`);
+        }
 
         return { milliseconds, nanoseconds };
     }
 
+    /**
+     * Converts a base64-encoded signature to a hexa string
+     */
     static signatureToHexa(sig: string | undefined) {
         const bytes: Uint8Array = sig !== undefined
             ? Base64.decodeBinary(sig, Base64.BASE64)
@@ -122,14 +137,14 @@ export class CometClient {
 
             return data;
         }
-        catch (e: any) {
-            if (e?.name === 'AbortError') {
+        catch (error: any) {
+            if (error?.name === 'AbortError') {
                 throw new Error(`Request timeout after ${timeoutMs}ms`)
             }
-            if (e?.cause?.code === 'ECONNREFUSED' || e?.code === 'ECONNREFUSED') {
+            if (error?.cause?.code === 'ECONNREFUSED' || error?.code === 'ECONNREFUSED') {
                 throw new Error(`Connection refused`);
             }
-            throw e;
+            throw error;
         }
         finally {
             clearTimeout(timeout);
