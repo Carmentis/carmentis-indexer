@@ -10,6 +10,8 @@ import { VirtualBlockchainEntity } from "../entities/virtual-blockchain.entity";
 import { SearchObjectType } from "../dto/query-interface.dto";
 import { NodeStatusService } from "./node-status.service";
 
+const NAME_MIN_LENGTH = 3;
+
 @Injectable()
 export class SearchService {
     constructor(
@@ -22,6 +24,21 @@ export class SearchService {
 
     static isHexa(str: string, length: number) {
         return new RegExp(`^[0-9A-Z]{${length}}$`, "i").test(str);
+    }
+
+    static isBase64(str: string) {
+        return /^[0-9A-Z+/]+={0,3}$/i.test(str);
+    }
+
+    static isCarmentisKey(str: string) {
+        return /^(sig:\w+:pk|did:jwk):/i.test(str);
+    }
+
+    static truncate(str: string) {
+        if (str.length > 64) {
+            return str.slice(0, 64) + "...";
+        }
+        return str;
     }
 
     static take(items: Search[], limit: number) {
@@ -45,22 +62,40 @@ export class SearchService {
                 });
             }
         }
+        if (
+            SearchService.isCarmentisKey(q) &&
+            SearchService.take(items, limit) > 0
+        ) {
+            const item = await AccountEntity.findOne({
+                where: { publicKey: q },
+            });
+            if (item !== null) {
+                items.push({
+                    type: SearchObjectType.ACCOUNT,
+                    id: item.id,
+                    matchedFieldName: "public key",
+                    matchedFieldValue: SearchService.truncate(item.publicKey),
+                });
+            }
+        }
     }
 
     async searchApplications(q: string, items: Search[], limit: number) {
-        const res = await ApplicationEntity.createQueryBuilder("e")
-            .where("e.name LIKE :q", {
-                q: `%${q}%`,
-            })
-            .take(SearchService.take(items, limit))
-            .getMany();
-        for (const item of res) {
-            items.push({
-                type: SearchObjectType.APPLICATION,
-                id: item.virtualBlockchainId,
-                matchedFieldName: "name",
-                matchedFieldValue: item.name,
-            });
+        if (q.length >= NAME_MIN_LENGTH) {
+            const res = await ApplicationEntity.createQueryBuilder("e")
+                .where("e.name LIKE :q", {
+                    q: `%${q}%`,
+                })
+                .take(SearchService.take(items, limit))
+                .getMany();
+            for (const item of res) {
+                items.push({
+                    type: SearchObjectType.APPLICATION,
+                    id: item.virtualBlockchainId,
+                    matchedFieldName: "name",
+                    matchedFieldValue: item.name,
+                });
+            }
         }
         if (
             SearchService.isHexa(q, 64) &&
@@ -160,22 +195,40 @@ export class SearchService {
                 });
             }
         }
+        if (
+            SearchService.isBase64(q) &&
+            SearchService.take(items, limit) > 0
+        ) {
+            const item = await ValidatorNodeEntity.findOne({
+                where: { cometPublicKey: q },
+            });
+            if (item !== null) {
+                items.push({
+                    type: SearchObjectType.NODE,
+                    id: item.virtualBlockchainId,
+                    matchedFieldName: "public key",
+                    matchedFieldValue: SearchService.truncate(item.cometPublicKey),
+                });
+            }
+        }
     }
 
     async searchOrganizations(q: string, items: Search[], limit: number) {
-        const res = await OrganizationEntity.createQueryBuilder("e")
-            .where("e.name LIKE :q", {
-                q: `%${q}%`,
-            })
-            .take(SearchService.take(items, limit))
-            .getMany();
-        for (const item of res) {
-            items.push({
-                type: SearchObjectType.ORGANIZATION,
-                id: item.virtualBlockchainId,
-                matchedFieldName: "name",
-                matchedFieldValue: item.name,
-            });
+        if (q.length >= NAME_MIN_LENGTH) {
+            const res = await OrganizationEntity.createQueryBuilder("e")
+                .where("e.name LIKE :q", {
+                    q: `%${q}%`,
+                })
+                .take(SearchService.take(items, limit))
+                .getMany();
+            for (const item of res) {
+                items.push({
+                    type: SearchObjectType.ORGANIZATION,
+                    id: item.virtualBlockchainId,
+                    matchedFieldName: "name",
+                    matchedFieldValue: item.name,
+                });
+            }
         }
         if (
             SearchService.isHexa(q, 64) &&
